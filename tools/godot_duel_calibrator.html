@@ -1,0 +1,385 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Saloon Shadows - Duel Calibrator</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: Georgia, "Times New Roman", serif;
+      background: #100a07;
+      color: #f6dfb1;
+    }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      grid-template-columns: minmax(960px, 1fr) 380px;
+      overflow: hidden;
+      background: #100a07;
+    }
+    #viewportWrap {
+      display: grid;
+      place-items: center;
+      min-width: 0;
+      background:
+        radial-gradient(circle at center, rgb(66 40 22 / 30%), transparent 58%),
+        #080604;
+    }
+    #viewport {
+      position: relative;
+      width: 1280px;
+      height: 720px;
+      overflow: hidden;
+      background: #050403;
+      transform-origin: center center;
+      box-shadow: 0 22px 70px rgb(0 0 0 / 60%);
+    }
+    .layer {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      user-select: none;
+      pointer-events: none;
+    }
+    .actor {
+      position: absolute;
+      translate: -50% -50%;
+      display: grid;
+      place-items: center;
+      overflow: visible;
+      border: 1px dashed rgb(255 224 138 / 78%);
+      background: rgb(255 224 138 / 6%);
+      z-index: var(--z);
+      cursor: move;
+    }
+    .actor.selected {
+      border-color: #fff6c8;
+      box-shadow: 0 0 0 2px rgb(255 224 138 / 34%), 0 0 30px rgb(255 213 92 / 28%);
+    }
+    .actor img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      filter: drop-shadow(0 14px 16px rgb(0 0 0 / 62%));
+      pointer-events: none;
+      user-select: none;
+    }
+    .slot-tag {
+      position: absolute;
+      left: 50%;
+      top: -12px;
+      translate: -50% -100%;
+      padding: 5px 10px;
+      border: 1px solid rgb(255 224 138 / 72%);
+      border-radius: 999px;
+      background: rgb(13 8 5 / 80%);
+      color: #fff0b8;
+      font-weight: 700;
+      font-size: 13px;
+      white-space: nowrap;
+      box-shadow: 0 8px 18px rgb(0 0 0 / 44%);
+      pointer-events: none;
+    }
+    .handle {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 44px;
+      height: 44px;
+      translate: -50% -50%;
+      border: 2px solid #ffe08a;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      background: rgb(15 8 4 / 76%);
+      color: #fff0b8;
+      font-weight: 700;
+      box-shadow: 0 0 0 2px rgb(0 0 0 / 38%), 0 9px 20px rgb(0 0 0 / 45%);
+      pointer-events: none;
+    }
+    aside {
+      overflow: auto;
+      padding: 16px;
+      border-left: 1px solid #6d5035;
+      background: #1a100a;
+      box-sizing: border-box;
+    }
+    h1 {
+      margin: 0 0 12px;
+      font-size: 22px;
+      color: #fff0b8;
+    }
+    label {
+      display: grid;
+      gap: 5px;
+      margin: 9px 0;
+      color: #d7bf8c;
+      font-size: 13px;
+    }
+    select, input, textarea, button {
+      box-sizing: border-box;
+      width: 100%;
+      border: 1px solid #8e6434;
+      border-radius: 6px;
+      padding: 8px;
+      background: #0f0906;
+      color: #fff0b8;
+      font: inherit;
+    }
+    button {
+      cursor: pointer;
+      background: #e8c36d;
+      color: #211008;
+      font-weight: 700;
+    }
+    .row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    textarea {
+      min-height: 290px;
+      resize: vertical;
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 12px;
+      color: #f6dfb1;
+    }
+    .hint {
+      color: #a99168;
+      font-size: 12px;
+      line-height: 1.4;
+    }
+    code {
+      color: #ffe08a;
+    }
+  </style>
+</head>
+<body>
+  <main id="viewportWrap">
+    <section id="viewport">
+      <img id="background" class="layer" src="../assets/images/backgrounds/outside_duel_background.png" alt="">
+    </section>
+  </main>
+  <aside>
+    <h1>Duel Calibrator</h1>
+    <p class="hint">
+      Scene logique fixe <code>1280x720</code>, comme Godot. Tu peux zoomer la page, mais l'export reste calcule pour
+      la scene Godot. Pour une comparaison visuelle parfaite, garde Microsoft Edge a 100%.
+    </p>
+    <label>
+      Slot selectionne
+      <select id="slot">
+        <option value="left">Gauche - vise droite</option>
+        <option value="right">Droite - vise gauche</option>
+      </select>
+    </label>
+    <label>
+      Personnage preview
+      <select id="character"></select>
+    </label>
+    <div class="row">
+      <label>Anchor X<input id="x" type="number" min="0" max="1" step="0.001"></label>
+      <label>Anchor Y<input id="y" type="number" min="0" max="1" step="0.001"></label>
+    </div>
+    <div class="row">
+      <label>Largeur asset<input id="w" type="number" min="80" max="900" step="1"></label>
+      <label>Hauteur asset<input id="h" type="number" min="80" max="1000" step="1"></label>
+    </div>
+    <div class="row">
+      <label>Z<input id="z" type="number" min="0" max="50" step="1"></label>
+      <label>Label Y<input id="labelY" type="number" min="0.5" max="1.4" step="0.01"></label>
+    </div>
+    <div class="row">
+      <button id="copy" type="button">Copier config</button>
+      <button id="reset" type="button">Recharger base</button>
+    </div>
+    <div class="row">
+      <button id="scaleUp" type="button">+10% taille</button>
+      <button id="scaleDown" type="button">-10% taille</button>
+    </div>
+    <p class="hint">
+      Glisse les personnages directement sur la scene. Le slot gauche utilise <code>aim_right</code>, le slot droit
+      utilise <code>aim_left</code>.
+    </p>
+    <textarea id="out" spellcheck="false"></textarea>
+  </aside>
+  <script>
+    const BASE_VIEWPORT = { x: 1280, y: 720 };
+    const characters = [
+      ["thomas_hale", "Thomas Hale"],
+      ["victor_knox", "Victor Knox"]
+    ];
+    const baseLayout = {
+      left: { anchor: [0.355, 0.485], size: [350, 500], z: 5, pose: "aim_right", label_y: 1.04 },
+      right: { anchor: [0.645, 0.485], size: [350, 500], z: 5, pose: "aim_left", label_y: 1.04 }
+    };
+    const slotCharacters = {
+      left: "thomas_hale",
+      right: "victor_knox"
+    };
+    let layout = structuredClone(baseLayout);
+    let selectedSlot = "left";
+    let dragging = null;
+
+    const viewportWrap = document.querySelector("#viewportWrap");
+    const viewport = document.querySelector("#viewport");
+    const slotInput = document.querySelector("#slot");
+    const characterInput = document.querySelector("#character");
+    const xInput = document.querySelector("#x");
+    const yInput = document.querySelector("#y");
+    const wInput = document.querySelector("#w");
+    const hInput = document.querySelector("#h");
+    const zInput = document.querySelector("#z");
+    const labelYInput = document.querySelector("#labelY");
+    const output = document.querySelector("#out");
+
+    for (const [slug, label] of characters) {
+      const option = document.createElement("option");
+      option.value = slug;
+      option.textContent = label;
+      characterInput.append(option);
+    }
+    characterInput.value = slotCharacters[selectedSlot];
+
+    function fitViewport() {
+      const rect = viewportWrap.getBoundingClientRect();
+      const scale = Math.min(rect.width / BASE_VIEWPORT.x, rect.height / BASE_VIEWPORT.y, 1);
+      viewport.style.transform = `scale(${scale})`;
+    }
+
+    function spritePath(slot) {
+      const slug = slotCharacters[slot];
+      const pose = layout[slot].pose;
+      return `../assets/images/characters/duel/duel_${slug}_${pose}.png`;
+    }
+
+    function render() {
+      viewport.querySelectorAll(".actor").forEach(node => node.remove());
+      for (const slot of ["left", "right"].sort((a, b) => layout[a].z - layout[b].z)) {
+        const data = layout[slot];
+        const actor = document.createElement("div");
+        actor.className = `actor${slot === selectedSlot ? " selected" : ""}`;
+        actor.style.left = `${data.anchor[0] * 100}%`;
+        actor.style.top = `${data.anchor[1] * 100}%`;
+        actor.style.width = `${data.size[0]}px`;
+        actor.style.height = `${data.size[1]}px`;
+        actor.style.setProperty("--z", String(data.z));
+        actor.dataset.slot = slot;
+
+        const image = document.createElement("img");
+        image.src = spritePath(slot);
+        image.alt = slot;
+        actor.append(image);
+
+        const tag = document.createElement("div");
+        tag.className = "slot-tag";
+        tag.style.top = `${data.label_y * 100}%`;
+        tag.textContent = `${slot === "left" ? "Gauche" : "Droite"} / ${slotCharacters[slot].replaceAll("_", " ")}`;
+        actor.append(tag);
+
+        const handle = document.createElement("div");
+        handle.className = "handle";
+        handle.textContent = slot === "left" ? "G" : "D";
+        actor.append(handle);
+
+        actor.addEventListener("pointerdown", event => {
+          selectedSlot = slot;
+          slotInput.value = slot;
+          characterInput.value = slotCharacters[slot];
+          dragging = { slot, pointerId: event.pointerId };
+          actor.setPointerCapture(event.pointerId);
+          syncInputs();
+          render();
+        });
+        actor.addEventListener("pointermove", event => {
+          if (!dragging || dragging.slot !== slot) return;
+          const rect = viewport.getBoundingClientRect();
+          layout[slot].anchor[0] = clamp((event.clientX - rect.left) / rect.width, 0, 1);
+          layout[slot].anchor[1] = clamp((event.clientY - rect.top) / rect.height, 0, 1);
+          actor.style.left = `${layout[slot].anchor[0] * 100}%`;
+          actor.style.top = `${layout[slot].anchor[1] * 100}%`;
+          syncInputs();
+          updateOutput();
+        });
+        actor.addEventListener("pointerup", () => dragging = null);
+        viewport.append(actor);
+      }
+      syncInputs();
+      updateOutput();
+    }
+
+    function syncInputs() {
+      const data = layout[selectedSlot];
+      slotInput.value = selectedSlot;
+      characterInput.value = slotCharacters[selectedSlot];
+      xInput.value = data.anchor[0].toFixed(3);
+      yInput.value = data.anchor[1].toFixed(3);
+      wInput.value = Math.round(data.size[0]);
+      hInput.value = Math.round(data.size[1]);
+      zInput.value = data.z;
+      labelYInput.value = data.label_y.toFixed(2);
+    }
+
+    function updateSelectedFromInputs() {
+      const data = layout[selectedSlot];
+      data.anchor[0] = clamp(Number(xInput.value), 0, 1);
+      data.anchor[1] = clamp(Number(yInput.value), 0, 1);
+      data.size[0] = clamp(Number(wInput.value), 80, 900);
+      data.size[1] = clamp(Number(hInput.value), 80, 1000);
+      data.z = Math.round(Number(zInput.value));
+      data.label_y = clamp(Number(labelYInput.value), 0.5, 1.4);
+      render();
+    }
+
+    function updateOutput() {
+      const lines = ["left", "right"].map(slot => {
+        const data = layout[slot];
+        return `\t\t\"${slot}\": {\"anchor\": Vector2(${data.anchor[0].toFixed(3)}, ${data.anchor[1].toFixed(3)}), \"size\": Vector2(${Math.round(data.size[0])}, ${Math.round(data.size[1])}), \"z\": ${data.z}, \"pose\": \"${data.pose}\", \"label_y\": ${data.label_y.toFixed(2)}}`;
+      });
+      output.value = `const DEFAULT_LAYOUT := {\n\t\"background\": \"res://assets/images/backgrounds/outside_duel_background.png\",\n\t\"slots\": {\n${lines.join(",\n")}\n\t}\n}`;
+    }
+
+    function clamp(value, min, max) {
+      return Math.max(min, Math.min(max, Number.isFinite(value) ? value : 0));
+    }
+
+    slotInput.addEventListener("change", () => {
+      selectedSlot = slotInput.value;
+      characterInput.value = slotCharacters[selectedSlot];
+      render();
+    });
+    characterInput.addEventListener("change", () => {
+      slotCharacters[selectedSlot] = characterInput.value;
+      render();
+    });
+    [xInput, yInput, wInput, hInput, zInput, labelYInput].forEach(input => {
+      input.addEventListener("change", updateSelectedFromInputs);
+    });
+    document.querySelector("#copy").addEventListener("click", async () => {
+      await navigator.clipboard.writeText(output.value);
+    });
+    document.querySelector("#reset").addEventListener("click", () => {
+      layout = structuredClone(baseLayout);
+      slotCharacters.left = "thomas_hale";
+      slotCharacters.right = "victor_knox";
+      selectedSlot = "left";
+      render();
+    });
+    document.querySelector("#scaleUp").addEventListener("click", () => scaleSelectedSlot(1.10));
+    document.querySelector("#scaleDown").addEventListener("click", () => scaleSelectedSlot(0.90));
+    function scaleSelectedSlot(factor) {
+      const data = layout[selectedSlot];
+      data.size[0] = clamp(Math.round(data.size[0] * factor), 80, 900);
+      data.size[1] = clamp(Math.round(data.size[1] * factor), 80, 1000);
+      render();
+    }
+    window.addEventListener("resize", fitViewport);
+    fitViewport();
+    render();
+  </script>
+</body>
+</html>

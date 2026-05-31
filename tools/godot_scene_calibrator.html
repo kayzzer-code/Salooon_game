@@ -1,0 +1,417 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Saloon Shadows - Godot Scene Calibrator</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: Georgia, "Times New Roman", serif;
+      background: #100a07;
+      color: #f6dfb1;
+    }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      grid-template-columns: minmax(960px, 1fr) 380px;
+      overflow: hidden;
+      background: #100a07;
+    }
+    #viewportWrap {
+      display: grid;
+      place-items: center;
+      min-width: 0;
+      background:
+        radial-gradient(circle at center, rgb(66 40 22 / 30%), transparent 58%),
+        #080604;
+    }
+    #viewport {
+      position: relative;
+      width: 1280px;
+      height: 720px;
+      overflow: hidden;
+      background: #050403;
+      transform-origin: center center;
+      box-shadow: 0 22px 70px rgb(0 0 0 / 60%);
+    }
+    .layer {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      user-select: none;
+      pointer-events: none;
+    }
+    #background {
+      z-index: 0;
+    }
+    #foreground {
+      z-index: 35;
+      opacity: 1;
+    }
+    .actor {
+      position: absolute;
+      translate: -50% -50%;
+      display: grid;
+      place-items: center;
+      overflow: visible;
+      border: 1px dashed rgb(255 224 138 / 70%);
+      background: rgb(255 224 138 / 7%);
+      z-index: var(--z);
+      cursor: move;
+    }
+    .actor.selected {
+      border-color: #fff6c8;
+      box-shadow: 0 0 0 2px rgb(255 224 138 / 34%), 0 0 28px rgb(255 213 92 / 28%);
+    }
+    .actor img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      filter: drop-shadow(0 12px 14px rgb(0 0 0 / 60%));
+      pointer-events: none;
+      user-select: none;
+    }
+    .plate-stack {
+      position: absolute;
+      left: 50%;
+      top: var(--label-y);
+      translate: -50% -100%;
+      width: min(220px, calc(100% + 40px));
+      display: grid;
+      gap: 3px;
+      z-index: 80;
+      pointer-events: none;
+    }
+    .plate {
+      min-height: 22px;
+      display: grid;
+      place-items: center;
+      border: 1px solid rgb(255 224 138 / 68%);
+      border-radius: 6px;
+      background: rgb(13 8 5 / 74%);
+      color: #fff0b8;
+      font-size: 13px;
+      line-height: 1;
+      text-align: center;
+      box-shadow: 0 8px 18px rgb(0 0 0 / 42%);
+      transition: transform 120ms ease, background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+    }
+    .plate.role {
+      color: #ffe08a;
+      font-size: 12px;
+      background: rgb(13 8 5 / 58%);
+      border-color: rgb(150 107 53 / 72%);
+    }
+    .actor:hover .plate {
+      transform: translateY(-3px);
+      background: rgb(45 27 13 / 92%);
+      border-color: #ffe08a;
+      color: #fff9d6;
+    }
+    .actor:hover .plate.role {
+      color: #ffe08a;
+      border-color: #c89442;
+    }
+    .handle {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 42px;
+      height: 42px;
+      translate: -50% -50%;
+      border: 2px solid #ffe08a;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      background: rgb(15 8 4 / 76%);
+      color: #fff0b8;
+      font-weight: 700;
+      box-shadow: 0 0 0 2px rgb(0 0 0 / 38%), 0 9px 20px rgb(0 0 0 / 45%);
+      pointer-events: none;
+    }
+    aside {
+      overflow: auto;
+      padding: 16px;
+      border-left: 1px solid #6d5035;
+      background: #1a100a;
+      box-sizing: border-box;
+    }
+    h1 {
+      margin: 0 0 12px;
+      font-size: 22px;
+      color: #fff0b8;
+    }
+    label {
+      display: grid;
+      gap: 5px;
+      margin: 9px 0;
+      color: #d7bf8c;
+      font-size: 13px;
+    }
+    select, input, textarea, button {
+      box-sizing: border-box;
+      width: 100%;
+      border: 1px solid #8e6434;
+      border-radius: 6px;
+      padding: 8px;
+      background: #0f0906;
+      color: #fff0b8;
+      font: inherit;
+    }
+    button {
+      cursor: pointer;
+      background: #e8c36d;
+      color: #211008;
+      font-weight: 700;
+    }
+    .row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    textarea {
+      min-height: 290px;
+      resize: vertical;
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 12px;
+      color: #f6dfb1;
+    }
+    .hint {
+      color: #a99168;
+      font-size: 12px;
+      line-height: 1.4;
+    }
+  </style>
+</head>
+<body>
+  <main id="viewportWrap">
+    <section id="viewport">
+      <img id="background" class="layer" src="../assets/images/backgrounds/the_silver_coyote_background_redrawn.png" alt="">
+      <img id="foreground" class="layer" src="../assets/images/backgrounds/layers/the_silver_coyote_table_foreground_overlay_redrawn.png" alt="">
+    </section>
+  </main>
+  <aside>
+    <h1>Godot Scene Calibrator</h1>
+    <p class="hint">
+      Ce calibrateur utilise une scene logique 1280x720, comme Godot. Les tailles exportees sont les tailles a mettre dans
+      <code>SaloonSeatLayout.gd</code>. La preview est seulement reduite visuellement si l'ecran est trop petit.
+    </p>
+    <label>
+      Personnage preview
+      <select id="character"></select>
+    </label>
+    <label>
+      Siege selectionne
+      <select id="seat"></select>
+    </label>
+    <div class="row">
+      <label>Anchor X<input id="x" type="number" min="0" max="1" step="0.001"></label>
+      <label>Anchor Y<input id="y" type="number" min="0" max="1" step="0.001"></label>
+    </div>
+    <div class="row">
+      <label>Largeur asset<input id="w" type="number" min="60" max="800" step="1"></label>
+      <label>Hauteur asset<input id="h" type="number" min="60" max="900" step="1"></label>
+    </div>
+    <div class="row">
+      <label>Z<input id="z" type="number" min="0" max="20" step="1"></label>
+      <label>Label Y<input id="labelY" type="number" min="-0.4" max="0.5" step="0.01"></label>
+    </div>
+    <div class="row">
+      <button id="copy" type="button">Copier sortie</button>
+      <button id="reset" type="button">Recharger base</button>
+    </div>
+    <div class="row">
+      <button id="scaleUp" type="button">+10% taille</button>
+      <button id="scaleDown" type="button">-10% taille</button>
+    </div>
+    <p class="hint">
+      Deplace le rectangle du personnage. La plaque nom/role est volontairement au-dessus de la tete et montre le hover final.
+    </p>
+    <textarea id="out" spellcheck="false"></textarea>
+  </aside>
+  <script>
+    const BASE_VIEWPORT = { x: 1280, y: 720 };
+    const characters = [
+      ["adele_moreau", "Adele Moreau"],
+      ["emile_renard", "Emile Renard"],
+      ["bastien_corbeau", "Bastien Corbeau"],
+      ["victor_knox", "Victor Knox"],
+      ["noe_bellamy", "Noe Bellamy"],
+      ["malo_vance", "Malo Vance"],
+      ["iris_valois", "Iris Valois"],
+      ["thomas_hale", "Thomas Hale"],
+      ["livia_hart", "Livia Hart"],
+      ["samuel_flint", "Samuel Flint"]
+    ];
+    const baseLayout = {
+      1: { anchor: [0.319, 0.491], size: [240, 292], z: 4, label_y: -0.04 },
+      2: { anchor: [0.763, 0.547], size: [240, 292], z: 5, label_y: -0.04 },
+      3: { anchor: [0.878, 0.642], size: [307, 307], z: 3, label_y: -0.04 },
+      4: { anchor: [0.538, 0.470], size: [200, 270], z: 2, label_y: -0.04 },
+      5: { anchor: [0.165, 0.642], size: [330, 327], z: 1, label_y: -0.04 }
+    };
+    let layout = structuredClone(baseLayout);
+    let selectedSeat = 1;
+    let dragging = null;
+
+    const viewportWrap = document.querySelector("#viewportWrap");
+    const viewport = document.querySelector("#viewport");
+    const characterInput = document.querySelector("#character");
+    const seatInput = document.querySelector("#seat");
+    const xInput = document.querySelector("#x");
+    const yInput = document.querySelector("#y");
+    const wInput = document.querySelector("#w");
+    const hInput = document.querySelector("#h");
+    const zInput = document.querySelector("#z");
+    const labelYInput = document.querySelector("#labelY");
+    const output = document.querySelector("#out");
+
+    for (const [slug, label] of characters) {
+      const option = document.createElement("option");
+      option.value = slug;
+      option.textContent = label;
+      characterInput.append(option);
+    }
+    characterInput.value = "thomas_hale";
+
+    for (let i = 1; i <= 5; i++) {
+      const option = document.createElement("option");
+      option.value = String(i);
+      option.textContent = `Siege ${i}`;
+      seatInput.append(option);
+    }
+
+    function fitViewport() {
+      const rect = viewportWrap.getBoundingClientRect();
+      const scale = Math.min(rect.width / BASE_VIEWPORT.x, rect.height / BASE_VIEWPORT.y, 1);
+      viewport.style.transform = `scale(${scale})`;
+    }
+
+    function spritePath(seatId) {
+      const slug = characterInput.value;
+      return `../assets/images/characters/poses/full_set/sprites/${slug}/${slug}_seat_${seatId}.png`;
+    }
+
+    function render() {
+      viewport.querySelectorAll(".actor").forEach(node => node.remove());
+      const ordered = Object.entries(layout).sort((a, b) => a[1].z - b[1].z);
+      for (const [id, data] of ordered) {
+        const actor = document.createElement("div");
+        actor.className = `actor${Number(id) === selectedSeat ? " selected" : ""}`;
+        actor.style.left = `${data.anchor[0] * 100}%`;
+        actor.style.top = `${data.anchor[1] * 100}%`;
+        actor.style.width = `${data.size[0]}px`;
+        actor.style.height = `${data.size[1]}px`;
+        actor.style.setProperty("--z", String(data.z));
+        actor.style.setProperty("--label-y", `${data.label_y * 100}%`);
+        actor.dataset.seat = id;
+
+        const image = document.createElement("img");
+        image.src = spritePath(id);
+        image.alt = `seat ${id}`;
+        actor.append(image);
+
+        const stack = document.createElement("div");
+        stack.className = "plate-stack";
+        stack.innerHTML = `<div class="plate">${characterInput.options[characterInput.selectedIndex].textContent}</div><div class="plate role">Role : ?</div>`;
+        actor.append(stack);
+
+        const handle = document.createElement("div");
+        handle.className = "handle";
+        handle.textContent = id;
+        actor.append(handle);
+
+        actor.addEventListener("pointerdown", event => {
+          selectedSeat = Number(id);
+          seatInput.value = id;
+          dragging = { id: Number(id), pointerId: event.pointerId };
+          actor.setPointerCapture(event.pointerId);
+          syncInputs();
+          render();
+        });
+        actor.addEventListener("pointermove", event => {
+          if (!dragging || dragging.id !== Number(id)) return;
+          const rect = viewport.getBoundingClientRect();
+          layout[id].anchor[0] = clamp((event.clientX - rect.left) / rect.width, 0, 1);
+          layout[id].anchor[1] = clamp((event.clientY - rect.top) / rect.height, 0, 1);
+          syncInputs();
+          render();
+        });
+        actor.addEventListener("pointerup", () => dragging = null);
+        viewport.append(actor);
+      }
+      syncInputs();
+      updateOutput();
+    }
+
+    function syncInputs() {
+      const data = layout[selectedSeat];
+      xInput.value = data.anchor[0].toFixed(3);
+      yInput.value = data.anchor[1].toFixed(3);
+      wInput.value = Math.round(data.size[0]);
+      hInput.value = Math.round(data.size[1]);
+      zInput.value = data.z;
+      labelYInput.value = data.label_y.toFixed(2);
+    }
+
+    function updateSelectedFromInputs() {
+      const data = layout[selectedSeat];
+      data.anchor[0] = clamp(Number(xInput.value), 0, 1);
+      data.anchor[1] = clamp(Number(yInput.value), 0, 1);
+      data.size[0] = clamp(Number(wInput.value), 60, 800);
+      data.size[1] = clamp(Number(hInput.value), 60, 900);
+      data.z = Math.round(Number(zInput.value));
+      data.label_y = clamp(Number(labelYInput.value), -0.4, 0.5);
+      render();
+    }
+
+    function updateOutput() {
+      const seatLines = Object.entries(layout)
+        .sort((a, b) => Number(a[0]) - Number(b[0]))
+        .map(([id, data]) => `\t\t\t${id}: {"anchor": Vector2(${data.anchor[0].toFixed(3)}, ${data.anchor[1].toFixed(3)}), "size": Vector2(${Math.round(data.size[0])}, ${Math.round(data.size[1])}), "z": ${data.z}, "label_y": ${data.label_y.toFixed(2)}}`);
+      output.value = `"The Silver Coyote": {\n\t\t"chat_anchor": Vector2(0.170, 0.190),\n\t\t"chat_size": Vector2(340, 132),\n\t\t"assignment_order": [4, 3, 5, 2, 1],\n\t\t"foreground": {\n\t\t\t"path": "res://assets/images/backgrounds/layers/the_silver_coyote_table_foreground_overlay_redrawn.png",\n\t\t\t"z": 35\n\t\t},\n\t\t"seats": {\n${seatLines.join(",\n")}\n\t\t}\n\t}`;
+    }
+
+    function clamp(value, min, max) {
+      return Math.max(min, Math.min(max, Number.isFinite(value) ? value : 0));
+    }
+
+    seatInput.addEventListener("change", () => {
+      selectedSeat = Number(seatInput.value);
+      render();
+    });
+    characterInput.addEventListener("change", render);
+    [xInput, yInput, wInput, hInput, zInput, labelYInput].forEach(input => {
+      input.addEventListener("change", updateSelectedFromInputs);
+    });
+    document.querySelector("#copy").addEventListener("click", async () => {
+      await navigator.clipboard.writeText(output.value);
+    });
+    document.querySelector("#reset").addEventListener("click", () => {
+      layout = structuredClone(baseLayout);
+      selectedSeat = 1;
+      seatInput.value = "1";
+      render();
+    });
+    document.querySelector("#scaleUp").addEventListener("click", () => {
+      scaleSelectedSeat(1.10);
+    });
+    document.querySelector("#scaleDown").addEventListener("click", () => {
+      scaleSelectedSeat(0.90);
+    });
+    function scaleSelectedSeat(factor) {
+      const data = layout[selectedSeat];
+      data.size[0] = clamp(Math.round(data.size[0] * factor), 60, 800);
+      data.size[1] = clamp(Math.round(data.size[1] * factor), 60, 900);
+      render();
+    }
+    window.addEventListener("resize", fitViewport);
+    fitViewport();
+    render();
+  </script>
+</body>
+</html>
